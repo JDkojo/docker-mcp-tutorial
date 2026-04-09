@@ -16,6 +16,9 @@ venv/
 # Docker
 *.log
 
+# Environment files (keep .env.example checked in)
+.env
+
 # IDE
 .vscode/
 .idea/

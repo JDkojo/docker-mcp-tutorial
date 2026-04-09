@@ -1,0 +1,52 @@
+# =============================================================================
+# Docker MCP Tutorial - Docker Compose
+# =============================================================================
+# Usage:
+#   cp .env.example .env          # create your local env file
+#   docker compose build           # build all images
+#   docker compose up gateway      # start the MCP gateway (SSE transport)
+#
+# For local/stdio usage with Claude Desktop, see quick-start/setup-guide.md.
+# This Compose file is mainly useful for the SSE (network) transport mode
+# demonstrated in the Docker MCP Gateway docs (docs/docker-gateway.md).
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # Dice Roller MCP Server
+  # ---------------------------------------------------------------------------
+  dice-roller:
+    build:
+      context: ./examples/dice-roller
+      dockerfile: Dockerfile
+    image: dice-mcp-server:latest
+    environment:
+      - PYTHONUNBUFFERED=${PYTHONUNBUFFERED:-1}
+    # The MCP gateway starts server containers on-demand via the Docker socket,
+    # so you normally do NOT need to run this service directly.
+    # It is included here for standalone testing / development.
+    profiles:
+      - dev
+
+  # ---------------------------------------------------------------------------
+  # Docker MCP Gateway  (SSE / network transport)
+  # ---------------------------------------------------------------------------
+  gateway:
+    image: docker/mcp-gateway
+    ports:
+      - "${MCP_PORT:-8811}:8811"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${MCP_CONFIG_PATH:-~/.docker/mcp}:/mcp
+    environment:
+      - DEBUG=${DEBUG:-false}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    command:
+      - "--transport=${MCP_TRANSPORT:-sse}"
+      - "--port=8811"
+      - "--catalog=/mcp/catalogs/docker-mcp.yaml"
+      - "--catalog=/mcp/catalogs/custom.yaml"
+      - "--config=/mcp/config.yaml"
+      - "--registry=/mcp/registry.yaml"
+      - "--tools-config=/mcp/tools.yaml"
+    restart: unless-stopped
