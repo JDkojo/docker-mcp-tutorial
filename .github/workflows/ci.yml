@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Lint Python source files
+  # ---------------------------------------------------------------------------
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install linting tools
+        run: pip install flake8
+
+      - name: Run flake8 (syntax & critical errors)
+        run: flake8 examples/ --max-line-length=120 --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Run flake8 (full lint, informational)
+        run: flake8 examples/ --max-line-length=120 --count --show-source --statistics || true
+
+  # ---------------------------------------------------------------------------
+  # Build Docker images to verify Dockerfiles are valid
+  # ---------------------------------------------------------------------------
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build dice-roller image
+        run: docker build -t dice-mcp-server:ci ./examples/dice-roller
+
+      - name: Verify image was created
+        run: docker images dice-mcp-server:ci
+
+      - name: Smoke-test – list MCP tools
+        run: |
+          echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' \
+            | docker run --rm -i dice-mcp-server:ci \
+            | head -c 2048
+
+  # ---------------------------------------------------------------------------
+  # Validate YAML / Compose config
+  # ---------------------------------------------------------------------------
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml syntax
+        run: docker compose config --quiet
